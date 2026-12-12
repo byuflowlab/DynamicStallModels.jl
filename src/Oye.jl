@@ -171,9 +171,15 @@ function cl_fullysep_hansen(airfoil, alpha) #Todo: Move to Hansen's file
     
     # fst = (2*sqrt(abs(cn/cn_inv)) - 1)^2 #Hansen 2004 EQ 15.
     fst = separationpoint(airfoil, alpha)
-    cn_fs = (cn-(cn_inv*fst))/(1-fst) #Hansen 2004 EQ 18, fully separated lift
+    return oye_separated_lift(cn, cn_inv, fst)
+end
 
-    return cn_fs
+function oye_separated_lift(static_lift, attached_lift, static_attachment)
+    # Hansen (2004), Eqs. (18)–(19). The quotient is singular in fully attached flow.
+    if isone(static_attachment)
+        return static_lift / 2
+    end
+    return (static_lift - attached_lift * static_attachment) / (1 - static_attachment)
 end
 
 #=
@@ -264,28 +270,29 @@ function parsesolution(model::Oye, airfoil::Airfoil, sol, y, p)
 
 
 
-        for i in eachindex(tvec) 
+        for i in eachindex(tvec)
 
 
-            Lift_aoa_Matrix[w, i] = alphavec(tvec[i]) 
-            C_inv = airfoil.dcldalpha*(alphavec(tvec[i]) - alpha0) 
+            alpha = alphavec(tvec[i])
+            Lift_aoa_Matrix[w, i] = alpha
+            C_inv = airfoil.dcldalpha * (alpha - alpha0)
 
 
 
             if airfoil.model.cflag == 1 #checks to see if the user used the coefficient of lift flag
-                cl = airfoil.cl(alphavec(tvec[i])) 
+                cl = airfoil.cl(alpha)
             else
-                cl = airfoil.cn(alphavec(tvec[i])) #finds what the coefficient of static normal force value is at a given angle of attack
+                cl = airfoil.cn(alpha) #finds what the coefficient of static normal force value is at a given angle of attack
             end
 
 
 
 
             if airfoil.model.version == 1 #checks to see if the Hansen method is chosen for this Oye solve
-                fst = (2*sqrt(abs(cl/C_inv))-1)^2 
-                C_fs = (cl - (C_inv*fst))/(1-fst) #finds the fully separated coefficient of lift value 
+                fst = alpha == alpha0 ? one(C_inv) : (2 * sqrt(abs(cl / C_inv)) - 1)^2
+                C_fs = oye_separated_lift(cl, C_inv, fst)
             elseif airfoil.model.version == 2
-                C_fs = cl_fullysep_faber(airfoil, alphavec(tvec[i])) #finds the fully separated coefficient of lift value for the Faber method
+                C_fs = cl_fullysep_faber(airfoil, alpha)
             end
 
 

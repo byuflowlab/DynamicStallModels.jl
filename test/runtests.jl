@@ -9,6 +9,7 @@ of = OpenFASTTools
     include("./airfoil_tests.jl") #Updated
     include("./nomodel_tests.jl") #Updated
     include("./beddoesleishmanADG_tests.jl") #Updated
+    include("./oye_attached_limit_tests.jl")
     # include("./Oye_Test.jl") #Todo: Tests need to be trimmed down. -> There are failing tests. 
     # include("./Larsen_Separation_Point_Test.jl") #Todo: Tests need to be cut down. 
 # include("./risotests.jl")

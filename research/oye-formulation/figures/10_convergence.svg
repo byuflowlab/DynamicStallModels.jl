@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 910 470" role="img">
+<title>Time-step convergence for the Faber closure</title>
+<rect width="910" height="470" fill="#fbfcfe"/>
+<g font-family="Arial,sans-serif" fill="#162435" font-size="14">
+<text x="90" y="44" font-size="25" font-weight="bold">Time-step convergence for the Faber closure</text>
+<text x="370" y="453" text-anchor="middle">log₁₀ steps per cycle</text>
+<text x="26" y="245" text-anchor="middle" transform="rotate(-90 26 245)">log₁₀ lift RMSE</text>
+<path d="M90.00 85V395 M90 395.00H655" stroke="#d9e3ed"/>
+<text x="90.00" y="417" text-anchor="middle">1.7</text>
+<text x="79" y="399.00" text-anchor="end">-5.56</text>
+<path d="M203.00 85V395 M90 333.00H655" stroke="#d9e3ed"/>
+<text x="203.00" y="417" text-anchor="middle">1.94</text>
+<text x="79" y="337.00" text-anchor="end">-4.78</text>
+<path d="M316.00 85V395 M90 271.00H655" stroke="#d9e3ed"/>
+<text x="316.00" y="417" text-anchor="middle">2.18</text>
+<text x="79" y="275.00" text-anchor="end">-4</text>
+<path d="M429.00 85V395 M90 209.00H655" stroke="#d9e3ed"/>
+<text x="429.00" y="417" text-anchor="middle">2.42</text>
+<text x="79" y="213.00" text-anchor="end">-3.22</text>
+<path d="M542.00 85V395 M90 147.00H655" stroke="#d9e3ed"/>
+<text x="542.00" y="417" text-anchor="middle">2.66</text>
+<text x="79" y="151.00" text-anchor="end">-2.44</text>
+<path d="M655.00 85V395 M90 85.00H655" stroke="#d9e3ed"/>
+<text x="655.00" y="417" text-anchor="middle">2.9</text>
+<text x="79" y="89.00" text-anchor="end">-1.66</text>
+<path d="M90.0 182.4 L231.2 233.4 L372.5 282.5 L513.8 329.7 L655.0 378.4" fill="none" stroke="#174a7e" stroke-width="2"/>
+<path d="M680 105h19" stroke="#174a7e" stroke-width="2"/>
+<text x="705" y="109" font-size="13">midpoint</text>
+<path d="M90.0 101.6 L231.2 124.5 L372.5 147.9 L513.8 171.6 L655.0 195.4" fill="none" stroke="#ce6b22" stroke-width="2"/>
+<path d="M680 136h19" stroke="#ce6b22" stroke-width="2"/>
+<text x="705" y="140" font-size="13">endpoint</text>
+<path d="M90.0 107.8 L231.2 132.0 L372.5 156.1 L513.8 180.1 L655.0 204.0" fill="none" stroke="#14816b" stroke-width="2"/>
+<path d="M680 167h19" stroke="#14816b" stroke-width="2"/>
+<text x="705" y="171" font-size="13">euler</text>
+</g></svg>
