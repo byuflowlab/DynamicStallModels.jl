@@ -1,0 +1,16 @@
+# Original meeting instructions and verification
+
+| Instruction | Classification | Evidence or next input |
+|---|---|---|
+| Inspect repository, prior work and baseline | Fully verified | PR #39’s head tree, commit ancestry and every changed file are reviewed in AUDIT.md. |
+| Explain Hansen Eq. 15 in context | Fully verified | Eqs. 14–19, the physical branch, derivative and two cutoffs are derived in AUDIT.md. |
+| Audit Adam’s implementation | Investigated with a supported conclusion | Classified the ABS, cap, NaN fallback, lift slope, zero lift, interpolation and bounds. Numerical consequences are in the raw CSVs. The history documents where the generic policy came from. Adam’s intentions would require his explanation. |
+| Compare Hansen, Faber and original Øye | Investigated with a supported conclusion | Verified Faber’s cited cubic and reported quadratic constraints, common one-state lag, and wide-angle modifications. |
+| Recover original papers and source data | Unresolved because of a specific evidence limitation | Located the prior 51-point data, 4.3 vectors and 17 visible 4.6 static vertices. Searched validation directories, Git refs/history, the file index, NTIS, TIB and scholarly sources. Full original Øye proceedings article, Faber’s raw preplot static table and recorded motion are missing. A scanned proceedings copy and original tables would resolve this. |
+| Determine whether separate variants are justified | Investigated with a supported conclusion | Independent comparisons support a shared lag and future paired static closures. The existing raw polar gives unphysical f, and two cases lack full-separation boundaries. Validated two-sided polars and an agreed preprocessing contract would resolve option design. |
+| Isolate the cutoff and safeguards numerically | Fully verified | Four airfoils, multiple pitch cases, nominal and controlled negative cycles and shifted-root stress tests. The production default cutoff is unchanged in the follow-up. |
+| Verify against thesis and measurements | Fully verified | Separate matched-angle experimental and thesis scores, shared digitization perturbations and explicit sample counts. |
+| Verify physical negative and wide-angle response | Unresolved because of a specific evidence limitation | Negative motions and numerical branch behavior were tested, but no matching negative-stall experimental loops or calibrated wide-angle validation data were located. Those datasets are required for a physical accuracy claim. |
+| Correct numerics and solver inconsistency | Corrected and tested | Cancellation-resistant output restricted to the signed RSP branch, and continuous load output shares actual discrete reconstruction. Checks cover exact and near full attachment, custom strategies, inconsistent and opposing signs, zero and AD. |
+| Run regression and full package suite | Fully verified | Focused tests pass. The active full suite has the same existing upstream getproperty errors despite the new passing tests. Julia 1.11 was not installed in this execution environment. |
+| Deliver figures, evidence, meeting brief and separate PR work | Fully verified | AUDIT.md, this checklist, ADAM_BRIEF.md, source scripts, raw evidence archive and separate follow-up branch. PR #39 is left as a draft. |
