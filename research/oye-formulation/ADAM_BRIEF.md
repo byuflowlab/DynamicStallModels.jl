@@ -1,0 +1,12 @@
+# Øye separation-point review
+
+**Recommendation.** Keep one Øye model. Merge review can focus on the removable singularity in version 1. The current evidence does not justify separate Beddoes–Leishman-style Øye types or a new public Faber option on the available polar.
+
+- **Hansen, printed p. 12.** Equation (15) inverts Kirchhoff’s attached-flow relation on the physical branch. Equation (16) defines the attached slope, and the prose sets separate quarter-lift cutoffs for both surfaces. Equations (18)–(19) give a finite fully separated lift of C_L,static/2 in fully attached conditions. These static equations can be used inside Øye’s one-state lag without adopting Hansen’s additional pressure-lag dynamics.
+- **BYU behavior.** RSP shares Hansen’s interior square-root form when the lift signs agree, but uses an absolute value, cap, NaN fallback and caller-supplied cutoffs. The inspected NACA0015 constructor cuts off at +13.75°, versus +33.68° for the quarter-lift crossing. The unguarded Eq. (18) quotient also produced 172 nonfinite samples in a 401-point nominal Øye cycle.
+- **Faber’s change.** The thesis preserves the one-state lag and lift blend and substitutes a Larsen-inspired cubic separated-lift curve for the parabola attributed to Øye. Its interpolation fraction must be derived from the chosen separated-lift curve. The thesis also has wide-angle handling outside the light-stall case used here.
+- **Validation.** On shared nominal angles, Faber cubic and Hansen closure had thesis-curve RMSE 0.02127 and 0.02953, but essentially identical experimental RMSE, 0.08532 and 0.08528. The partial static-polar swap moved Faber fidelity RMSE from 0.02127 to 0.02057. Observed-extrema sensitivity gave 0.00859 with the original repo polar. The experimental and published references were scored separately.
+- **Patch.** Added the fully attached analytic limit to discrete loads and functional postprocessing. The nominal patched cycle contains 401 finite samples, with all 229 previously finite samples bit-for-bit identical. No new model type or shared Risø change.
+- **Open questions.** Which static polar and slope fit should define the two cutoffs? Can we retrieve the prior full polar and experimental digitization? With the available input, the cubic produces some f values above one and the negative branch is poorly supported. A paired, selectable closure needs its own validation before exposing it as a public option.
+
+For the derivation, source audit, exact metrics and reproduction commands, see [research notes](README.md).

@@ -1,0 +1,86 @@
+# Independent Øye audit of PR #39
+
+## 1. Audit of the submitted PR
+
+GitHub PR #39 is a draft against BYU FLOW Lab master. Its one commit is 9e079ad9b208f9701add65c6f474c7d1068459fd, based directly on 6cc8a23f0362a13e7479151068515354eac4298f. The local historical commit c2bb356 has the same tree, 3f825ffef7bad699344187ebda33598acaae5727. The 23-file diff contains Øye code, its test registration and test fixture, and the scoped research package. It carries no previous Risø or BL commits.
+
+| All 23 paths, grouped | Independent disposition |
+|---|---|
+| src/Oye.jl | Exact attached limit reproduced. Off-branch cap and near-full numerical stability were missed. Continuous output still evaluated a different closure. |
+| test/oye_attached_limit_tests.jl, test/runtests.jl | 25 assertions ran. The synthetic linear case and fake solution missed custom callbacks, cutoff boundaries, near cancellation and AD. |
+| HANSEN.md, BYU_AUDIT.md, FABER_AND_ARCHITECTURE.md | Verified Hansen Eqs. 14–19 from printed pp. 11–13 and Faber Eq. A.4 from p. 89. The Kirchhoff separation fraction is physical only on its signed branch. The cited full original Øye paper was never read. Faber’s high-angle reset is distinct from a static closure change. |
+| README.md, ADAM_BRIEF.md, PROGRESS.md, VERIFICATION.md | Most reported numbers reproduced. Earlier “unavailable” language missed an existing validation tree. The old checklist ends before the external PR creation. “One model” is defensible for validated lift-only scope, with important unfinished closure details. |
+| compare.jl, plot.py | Reran both with separated output and a clean upstream checkout. Six baseline CSVs and eleven rendered SVGs reproduced byte for byte after line-ending normalization. All patched metric rows were reproduced. The comparison calls live package static APIs for BYU, but its dynamic update and load blend are handwritten. The new harness also calls initialize, update_states!, state_rates!, get_loads and parsesolution. |
+| Four inputs under inputs/ | The two thesis branches are manually exported from a WPD session. The 301-point experimental curve is a resampled digitization. Fig. 4.6 was a partial manual trace, not the actual plotted table. This audit recovered the older 51-point data and extracted complete visible vector paths. |
+| Five summary CSVs under summary/ | Rerun reproduces the stored numerical values, including nominal Faber/Hansen thesis RMSE 0.02127/0.02953 and experiment RMSE about 0.0853 on the original data. These values describe their specific weighting and support. |
+| 07_angle_deg_lift.svg, 10_convergence.svg | Reproduced from the rerun. The original archive’s remaining nine SVGs matched too. The convergence figure only evaluated an independently implemented closure. |
+
+The old claim of zero nonfinite values and unchanged 229 finite samples applies to its simulated nominal discrete path. It remains reproducible. It does not establish correct continuous reconstruction, and cannot validate the lift-extrema cutoff.
+
+## 2–5. Equation 15, cutoffs, guards and the limit
+
+Let L = m(α−α₀), S be static polar lift, and r = S/L. Hansen Eq. (14) is S = L(1+√f)²/4. Taking the nonnegative root gives Eq. (15), f = (2√r−1)², on 1/4 ≤ r ≤ 1. The signed ratio works on either side of zero when S and L have the same sign. Define a separate first outward quarter-ratio crossing on each surface, then keep f=0 farther out. The root is quadratic in the crossing displacement for a smooth polar, so f approaches zero continuously with zero first derivative. Near r=1 the derivative of f from the interior is twice the derivative of r, which need not match a constant saturated branch.
+
+Equations (17)–(18) give S = fL+(1−f)D and D = (S−Lf)/(1−f). Set q = √r. Then r−f = (1−q)(3q−1) and 1−f = 4q(1−q), giving D = L(3−1/q)/4. On the valid branch the limit at r=1 is L/2 = S/2 (Eq. 19), and at r=1/4 it is S. If f=1 and S≠L, no D can satisfy Eq. (17). The follow-up preserves the existing finite continuation S/2 on that incompatible input and explicitly describes it as such.
+
+| BYU RSP behavior | Classification and consequence |
+|---|---|
+| Uses ABS inside sqrt | Equivalent when r ≥ 0, except that squaring below 1/4 also lies outside the physical branch. For r<0 the published real-valued inversion is undefined. ABS manufactures a value and may increase f to one. A corrected root/fit or a documented separated continuation is defensible; unconditional ABS removal would throw. |
+| Upper cap and NaN fallback | Protective numerics, not an extension justified by Eq. (15). The upper cap masks r>1 and mismatched zero locations. At exact L=S=0, S/L has the derivative ratio as a limit when the static curve is differentiable. The default fallback f=1 is valid there only with a matched attached slope. A NaN from invalid polar input is a different condition. |
+| Fitted zero and slope | The code fits an Akima polar, brackets the zero between ±0.25 rad, and regresses from near zero through a quarter of the angle of the positive lift peak. The fallback is 2π when that regression gives NaN. Hansen Eq. (16) uses the maximum secant in a chosen attached interval, with low-angle linear regression as an alternate procedure for noisy data. The repo window, interpolation and fallback are assumptions. |
+| Bounds from extrema | A legacy shared-constructor policy, not the Hansen criterion. Positive lift-peak lookup and root calculation trace to 113eeee; the current negative-minimum range and LSP/other construction trace to 65ce41b; 4f5afef consolidated LSP dispatch. The RSP source comments themselves say a cutoff only avoids a jump if it is where f reaches zero. No commit or comment establishes why the generic fallback was retained specifically for Øye RSP. |
+| Eq. (18) at nearly one | An avoidable subtractive-cancellation defect on the signed Kirchhoff branch. The deployed quotient at relative distance 2.22e−16 gave 0.500 instead of 0.605 against a 256-bit reference. The algebraic form was within 1.11e−16 over the sampled distances. It is only used for the existing RSP, inside its configured bounds, with nonzero L and signed 1/4 ≤ r ≤ 1. Arbitrary callbacks keep their original quotient. |
+
+The NACA0015 case reproduces +13.750° vs +33.679° and −46.800° vs −1.757°. The as-distributed NACA0015 polar is strongly asymmetric, so the negative result describes these inputs rather than physical symmetry. Just inside the positive configured cutoff, f=0.8791 and D−S=−0.59435. Both jump to zero at the cutoff. NACA0030 gives +14.147° vs +44.708° with f=0.9612 just inside, and −43.982° vs −35.991°. The sampled 4415 and Vertol polars lack a verified outer quarter-ratio crossing within their available angle ranges. No extrapolated crossing was assigned. For 4415 and Vertol, the Hansen interior continuation was evaluated where the plotted angles remained within the polar, while the endpoint-dependent cubic was marked unsupported.
+
+The supplied 0015 and 0030 polar roots produce opposite signs one floating-point increment below the fitted root, at approximately 0.2729347351514421° and −0.07025890731808235°. The measured interpolation residual is tiny, but dividing by that angular increment gives r≈−28037 and −12.10, so ABS plus the cap can report f=1. There were no opposing signs across the coarse in-domain sweep or measurable effect of the negative-ratio guard in nominal light stall. With the NACA0015 attached root moved 0.5° while holding the same polar, opposing signs span about 0.273°–0.773°. In that deliberately inconsistent cycle, replacing ABS only for r<0 changed dynamic f by up to 0.623 and lift by 0.358. It is a stress test, not a retuned airfoil. Extrapolation was not needed to produce either effect.
+
+At +10° in the unshifted 0015 polar, the raw cap gives f=1 with S=0.992175 and L=0.960460. Neither the old quotient nor the analytic limit can make the reconstructed equilibrium equal S. The PR #39 fallback returns half S and avoids NaN, but its justification in that case is continuity of legacy behavior. The audit exposes the residual instead of tuning the fit to remove it.
+
+## 6–8. Actual package paths and architecture
+
+The discrete and continuous state APIs both consume the airfoil separation strategy. PR #39’s parsers computed Eq. (15) again without the configured cutoffs, caps or custom callback. For NACA0015 light stall, the load discrepancy between two output paths fed the exact same continuous state was 0.18137 RMS at 1,600 steps; for the 0030 historical case it was 0.12491. The audited branch routes continuous output through the same get_loads method. That same-state discrepancy is now zero. The residual discrete-to-continuous load RMSE is 0.000389 and 0.000268 at 1,600 steps because one uses right-endpoint forcing and the other integrates the continuous state rate. This decreases under refinement. Direct ODE initialization through the generic interface, nonmutating convenience wrappers and multi-airfoil solve behavior were outside the isolated corrections. Normal-force load output was an unfinished branch and is now explicitly rejected; lift-only states and load output are supported.
+
+The two existing version flags choose the separated lift formula, independently of Airfoil.sfun, which drives the state. Version 1 inverts the configured f by construction except at f=1. That can be compatible with a custom fraction, but it is not necessarily Hansen. Version 2 swaps in the existing positive-side A.4 cubic, and RSP forcing can still be paired with an incompatible D. LSP pairs the algebraic ratio on its unguarded positive branch only. The two signed 0.35 checks can return f=1 where the ratio would not. The f<0 branch returns nothing. LSP treats all α<α₀ as separated and the existing cubic defaults to S there. OSP is also incomplete: its active positive branch calls the stored scalar slope as a function and returns a polynomial with lift units as an attachment fraction. The flags matrix reproduces the defects without changing these strategies.
+
+Faber Eq. (A.4) uses endpoint slopes m/2 and m/12. The quadratic derived from Faber’s report of Øye uses the same endpoints and initial slope with no imposed outer slope. Both recover S algebraically when their denominator is nonzero, but the nominal input gives f as high as 1.12 on 0015 and 1.52 on 0030. Faber’s original implementation also transformed wide-angle incidence and reset the dynamic state at distant zero-lift crossings. Those operations were examined in the thesis, and tested here only through the ordinary-incidence static closures. The original 1991 McAnulty symposium report entry was found through NTIS, TIB and secondary references, but the original article body was unavailable. Faber’s account and Larsen et al. establish the cubic provenance, while OpenFAST reproduces the one-state lag with its own static preprocessing.
+
+**Architecture decision.** The demonstrated differences in everyday pitching warrant one shared state equation and internally paired static strategies when their fit and boundaries are valid. They do not establish distinct validated governing models. Replacing the constructor’s generic cutoff is not ready as a universal change. Changing only the cutoff helped 0015 and modestly helped nominal 0030, but two polars could not supply crossings. The reference cubic gives impossible fractions for supplied polars. A future opt-in selector needs an attached-fit policy, two documented/polar-supported boundaries, and explicit out-of-domain behavior. The audited branch only corrects existing dynamic load reconstruction and numerical cancellation. No Risø or existing cutoff changes are included.
+
+## 9. Validation and reproduction
+
+Read metrics.csv for sample counts, branch RMSE, MAE, maximum absolute error, peak error and signed hysteresis area in C_L·deg. The nominal 4.3 reference uses 37 of 51 original digitized points (17 increasing, 20 decreasing) within nominal 4°–16°. The vector files retain the paths as published. A single shared turning sample is not scored twice. No phase shifts or fitted motion parameters enter the nominal comparisons. The repository’s historical 0030 settings are a separate labelled sensitivity. The figures compare 0015, 0030, 4415 and Vertol, including negative pitching and the artificial zero-root mismatch. Independent calculations integrate the same first-order ODE and change one closure input at a time. The matched integration convergence uses actual package state and load calls. Additional A=3 and A=5 cases are sensitivity checks relative to A=4, with no calibration.
+
+| Experiment or digitized reference | BYU | Quarter-cutoff only | Signed Hansen | Faber cubic |
+|---|---:|---:|---:|---:|
+| 0015 light, recovered 51-point file, 37 in support | 0.09412 | 0.08093 | 0.08093 | 0.08110 |
+| 0015 moderate, thesis experimental vector | ≈0.209 | ≈0.157 | ≈0.157 | ≈0.147 |
+| 0030 nominal, thesis experimental vector | ≈0.185 | ≈0.182 | ≈0.182 | ≈0.177 |
+| 4415 nominal, thesis experimental vector | ≈0.143 | no new crossing | ≈0.093 | unavailable |
+| Vertol, repository experimental digitization | 0.23510 | no new crossing | 0.15638 | unavailable |
+
+In 0015 light stall the cutoff-only perturbation changes maximum dynamic f by 0.614 and lift by 0.396. It improves pointwise RMSE on the 51-point cohort but worsens the magnitude of the signed area error from approximately 0.119 to 0.284. Peak lift error stays near −0.084. For the 0015 cubic, a full visible Fig. 4.6 steady curve substitution improves thesis-vector fit from about 0.023 to 0.020, with experimental RMSE changing from 0.08110 to 0.08170. The sensitivity is small relative to the cutoff change, and reproduction fidelity is not the same as accuracy. Perturbing the digitization by a shared ±0.03776° and ±0.00442 C_L gives RMSE ranges 0.08061–0.09197 and 0.08074–0.09089 for Hansen and the cubic. These are nine deterministic sensitivity scenarios, not statistical confidence intervals, and some positions enter or leave common support after perturbation.
+
+Recovered from the previous validation directory: experimental_data.csv (51 observations), figure_vector.csv (299 samples and phase), figure_steady_cl.csv (14 points from Fig. 4.3(a)), and their provenance and independent verifier. The previous named complete Fig. 4.6(a) archive was not found in the searched directories, branch history or file index. Instead of redigitizing a partial raster, the audit extracted all 17 vertices of the visible Fig. 4.6(a) steady curve directly from the PDF, plus the experiment and Øye paths from four angle panels. The original undrawn static table, calibration notebook and adjusted experimental motion remain unavailable. Source SHA, calibration selectors and other figures are reproducible using the extraction script. The provided 4.6 curve blends back to the repository polar outside the visible interval. It cannot represent the hidden original polar.
+
+Julia 1.13.1 was the installed runtime. The original root manifest targets 1.11.5. Full-suite baseline, original PR #39 and follow-up were run with the previous pinned OpenFASTTools/DifferentialEquations environments and a local Windows readability workaround. The counts were 11, 36 and 52 passes, respectively, with three errors in each run. The same UndefRefError failures came through the upstream broad vector getproperty override in Airfoil Methods, NoModel and AeroDyn/Gonzalez. The focused Øye tests passed all 41 assertions (25 original and 16 new) directly against the root manifest.
+
+Run from the follow-up package root:
+
+```sh
+python research/oye-audit/extract_faber46.py /path/to/Faber2018.pdf
+julia --project=. research/oye-audit/validate.jl
+julia --project=. research/oye-audit/edges.jl
+julia --project=. test/oye_attached_limit_tests.jl
+python research/oye-audit/plot_audit.py research/oye-audit/results research/oye-audit/figures
+```
+
+The extraction step uses NumPy and pdfplumber and verifies axis calibration against vector gridlines. The source PDF SHA-256 is ad191b4417e69aee80e4a4ebc41db631ef74fcc2bbc44f65dbf13a512b0bda8b. Existing tracked vector inputs permit the comparisons without the PDF. Set OYE_AUDIT_OUTPUT to preserve separate result directories. The A=3, 4 and 5 experimental RMSEs on the recovered 51-point file are 0.09433, 0.08110 and 0.07086, respectively, within nominal support. This shows sensitivity to the lag parameter and is not a parameter recommendation.
+
+References
+
+- Hansen, Gaunaa and Madsen (2004), [Risø-R-1354(EN), pp. 11–13](https://backend.orbit.dtu.dk/ws/portalfiles/portal/7711084/ris_r_1354.pdf#page=13).
+- Faber (2018), [A comparison of dynamic stall models and their effect on instabilities](https://repository.tudelft.nl/record/uuid%3A0001b1eb-c19f-48c3-973d-57eca4996a91), pp. 6–7, 16–17, 29–46, 89.
+- Larsen, Nielsen and Krenk (2007), [Dynamic stall model for wind turbine airfoils](https://doi.org/10.1016/j.jfluidstructs.2007.02.005), JFS 23, 959–982.
+- Øye (1991), fourth IEA symposium proceedings, [bibliographic record](https://ntrl.ntis.gov/NTRL/dashboard/searchResults/titleDetail/DE92777705.xhtml).
+- [OpenFAST AeroDyn UAMod=6](https://openfast.readthedocs.io/en/dev-tc/source/user/aerodyn/theory_ua.html).

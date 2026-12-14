@@ -17,8 +17,8 @@ The Øye model struct. It stores airfoil data for every section to be simulated.
 
 ### Inputs
 - detype - The type of model it is, Continuous() or Discrete().
-- cflag::Int - A flag to apply the separation delay to the coefficient of 1) lift, 2) normal force. 
-- version::Int - A flag to say whether to use 1) Hansen 2008, or 2) Larsen's Hermite interpolation from Faber's 2018's implementation of the model.
+- cflag::Int - Use 1 for lift. Normal-force load reconstruction (2) is unsupported.
+- version::Int - Fully separated lift reconstruction: 1 uses Hansen (2004)'s lift decomposition, 2 uses the existing positive-side Hermite curve from Faber (2018). The airfoil's separation strategy supplies the forcing independently of this flag.
 - A::Float - Dynamic stall coefficient. 
 """
 struct Oye{TI, TF} <: DSModel
@@ -128,35 +128,14 @@ function update_states!(dsmodel::Oye, airfoil::Airfoil, oldstate, newstate, y, p
 end
 
 function get_loads(dsmodel::Oye, airfoil::Airfoil, states, y, p)
-    ### Unpack
+    dsmodel.cflag == 1 || throw(ArgumentError("Øye load reconstruction supports lift only (cflag=1)."))
     f = states[1]
-
-    # _, _, alpha, _ = y # U, alpha = y
     alpha = y[3]
-
-
-    dcndalpha = get_dcndalpha(airfoil)
-
-    alpha0 = airfoil.alpha0
-
-    cn_inv = dcndalpha*(alpha-alpha0) #Hansen 2004 EQ 19.
-
-    if dsmodel.version==2 #Larsen (Faber) #TODO: I wonder if there is a good way to use multiple dispatch on this. 
-        cn_fs = cl_fullysep_faber(airfoil, alpha) #this was originally cl_fullysep_larsen, but it needs to be cl_fullysep_faber
-    else #Hansen
-        cn_fs = cl_fullysep_hansen(airfoil, alpha)
-    end
-
-    #Todo: Calculate the Cc, Cl, Cd, and potentially the Cm if possible. 
-    if dsmodel.cflag==2 #delay applied to normal and tangential loads
-        #Rotate loads
-    else 
-        Cl = f*cn_inv + (1-f)*cn_fs #Hansen 2004 EQ 17. Coefficient of lift
-        Cd = zero(Cl) #Coefficient of drag
-        Cm = zero(Cl) #Coefficient of moment
-    end
-
-    return Cl, Cd, Cm
+    attached_lift = airfoil.dcldalpha * (alpha - airfoil.alpha0)
+    separated_lift = dsmodel.version == 2 ? cl_fullysep_faber(airfoil, alpha) :
+                     cl_fullysep_hansen(airfoil, alpha)
+    lift = f * attached_lift + (1 - f) * separated_lift
+    return lift, zero(lift), zero(lift)
 end
 
 function get_loads!(dsmodel::Oye, airfoil::Airfoil, states, loads, y, p)
@@ -171,9 +150,28 @@ function cl_fullysep_hansen(airfoil, alpha) #Todo: Move to Hansen's file
     
     # fst = (2*sqrt(abs(cn/cn_inv)) - 1)^2 #Hansen 2004 EQ 15.
     fst = separationpoint(airfoil, alpha)
-    cn_fs = (cn-(cn_inv*fst))/(1-fst) #Hansen 2004 EQ 18, fully separated lift
+    lower, upper = airfoil.alphasep
+    if airfoil.sfun isa RSP && lower < ForwardDiff.value(alpha) < upper &&
+       !iszero(ForwardDiff.value(cn_inv))
+        ratio = cn / cn_inv
+        if 1/4 <= ForwardDiff.value(ratio) <= 1
+            # Substitute Eq. (15) into (18) before evaluation. This identity
+            # requires the signed Kirchhoff branch and the coupled RSP fraction.
+            root = sqrt(ratio)
+            return cn_inv * (3 - inv(root)) / 4
+        end
+    end
+    return oye_separated_lift(cn, cn_inv, fst)
+end
 
-    return cn_fs
+function oye_separated_lift(static_lift, attached_lift, static_attachment)
+    # Equation (19) requires the static and attached curves to coincide.
+    # Keep the legacy finite continuation when a supplied strategy or clamp
+    # returns one off that branch. No separated lift can restore equilibrium there.
+    if isone(ForwardDiff.value(static_attachment))
+        return static_lift / 2
+    end
+    return (static_lift - attached_lift * static_attachment) / (1 - static_attachment)
 end
 
 #=
@@ -240,65 +238,10 @@ export parsesolution
 
 
 function parsesolution(model::Oye, airfoil::Airfoil, sol, y, p)
-    _, _, alphavec, _ = y
-    f = Array(sol) 
-    tvec = sol.t 
-
-
-    #preallocates a matrix to be filled with the dynamic lift and angle of attack values for each airfoil evaluated
-    Lift_aoa_Matrix = zeros(2*1 , length(tvec))  #needs to be changed for a list of airfoils
-
-
-
-    for w in 1:1 #this needs to be changed to loop through all of the airfoils
-
-        alpha0 = airfoil.alpha0 
-
-
-
-        if airfoil.model.cflag == 1 #checks to see if the user chose the coefficient of lift flag
-            cl_sep = airfoil.cl(airfoil.alphasep[2])
-        else
-            cl_sep = airfoil.cn(airfoil.alphasep[2]) #find the coefficient of normal force at the fully seperated angle of attack 
-        end
-
-
-
-        for i in eachindex(tvec) 
-
-
-            Lift_aoa_Matrix[w, i] = alphavec(tvec[i]) 
-            C_inv = airfoil.dcldalpha*(alphavec(tvec[i]) - alpha0) 
-
-
-
-            if airfoil.model.cflag == 1 #checks to see if the user used the coefficient of lift flag
-                cl = airfoil.cl(alphavec(tvec[i])) 
-            else
-                cl = airfoil.cn(alphavec(tvec[i])) #finds what the coefficient of static normal force value is at a given angle of attack
-            end
-
-
-
-
-            if airfoil.model.version == 1 #checks to see if the Hansen method is chosen for this Oye solve
-                fst = (2*sqrt(abs(cl/C_inv))-1)^2 
-                C_fs = (cl - (C_inv*fst))/(1-fst) #finds the fully separated coefficient of lift value 
-            elseif airfoil.model.version == 2
-                C_fs = cl_fullysep_faber(airfoil, alphavec(tvec[i])) #finds the fully separated coefficient of lift value for the Faber method
-            end
-
-
-
-
-            C_L_dyn = f[w,i]*C_inv+(1-f[w,i])*C_fs 
-            Lift_aoa_Matrix[w+1,i] = C_L_dyn 
-        end
-
-    end
-
-    return Lift_aoa_Matrix 
-
+    angles = map(y[3], sol.t)
+    states = Array(sol)
+    lift = [first(get_loads(model, airfoil, view(states, :, i),
+                            (nothing, nothing, alpha, nothing), p))
+            for (i, alpha) in enumerate(angles)]
+    return permutedims(hcat(angles, lift))
 end
-
-

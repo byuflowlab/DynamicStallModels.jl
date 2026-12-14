@@ -1,0 +1,13 @@
+# Progress
+- [x] 1. Inspected checkout, history, prior PR and data. Upstream and the local normalized tracked source match commit 6cc8a23f0362a13e7479151068515354eac4298f. PR #38 overlaps but is outside this ancestry. Source review used an isolated checkout. Historical Faber CSVs and the local WebPlotDigitizer browser project were located. The original Øye proceedings listing was located, but the full paper was not available.
+- [x] 2. Hansen formulation and limiting cases verified against printed pp. 11–13.
+- [x] 3. Audited BYU source, history, numerical guards and related Risø paths.
+- [x] 4. Compared Faber equations, time update and full-angle changes.
+- [x] 5. Documented the literature decision matrix.
+- [x] 6. Ran matched static-map, cutoff, time-constant, initialization and integration studies and generated figures.
+- [x] 7. Computed branch-matched thesis and digitized experimental metrics.
+- [x] 8. Checked branch limits, differentiation, polar resolution, motion and frequencies. Investigated failures.
+- [x] 9. Applied Eq. (19) in Øye loads and postprocessing, without adding model types.
+- [x] 10. Focused regression passed. Full baseline and patched runs had the same three upstream errors.
+- [x] 11. Prepared the brief, research notes, summary CSVs, raw evidence and figures.
+- [ ] 12. Separate draft PR
